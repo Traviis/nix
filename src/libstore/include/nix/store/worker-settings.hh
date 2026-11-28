@@ -73,6 +73,30 @@ public:
         )",
         {"build-max-jobs"}};
 
+    Setting<unsigned int> localSpeedFactor{
+        this,
+        0,
+        "local-speed-factor",
+        R"(
+          Relative speed of local builds compared with remote builders, as a
+          non-negative integer. Remote speed factors may be fractional.
+          A positive value enables scheduling by projected load:
+          `(running builds + 1) / speed factor`. Lower scores are preferred,
+          with local builds preferred on ties. Remote builders use the same
+          ranking when this setting is enabled.
+
+          Local builds participate only when a local job slot is available and
+          the platform and required system features are supported.
+          Setting this to at least `max-jobs` times the largest remote speed
+          factor makes remote builders serve as overflow capacity.
+
+          The default, `0`, prefers available remote builders without ranking
+          local builds. Local load counts builds in the current scheduler,
+          not system-wide CPU usage. Remote slot locks are shared by schedulers
+          using the same local state directory, not by all clients of a remote
+          builder. This setting requires the default built-in build hook.
+        )"};
+
     Setting<unsigned int> maxSubstitutionJobs{
         this,
         16,

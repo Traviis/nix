@@ -103,6 +103,7 @@ static int main_build_remote(int argc, char ** argv)
         }
 
         auto maxBuildJobs = settings.getWorkerSettings().maxBuildJobs;
+        auto localSpeedFactor = settings.getWorkerSettings().localSpeedFactor.get();
         settings.getWorkerSettings().maxBuildJobs.set("1"); // hack to make tests with local?root= work
 
         initPlugins();
@@ -144,6 +145,7 @@ static int main_build_remote(int argc, char ** argv)
             auto neededSystem = readString(source);
             drvPath = store->parseStorePath(readString(source));
             auto requiredFeatures = readStrings<StringSet>(source);
+            auto localLoad = localSpeedFactor > 0 ? readNum<uint64_t>(source) : 0;
 
             /* It would be possible to build locally after some builds clear out,
                so don't show the warning now: */
@@ -166,6 +168,9 @@ static int main_build_remote(int argc, char ** argv)
 
                 Machine * bestMachine = nullptr;
                 uint64_t bestLoad = 0;
+                auto score = [&](uint64_t jobs, float speed) {
+                    return localSpeedFactor > 0 ? (double(jobs) + 1) / speed : double(jobs / speed);
+                };
                 for (auto & m : machines) {
                     debug("considering building on remote machine '%s'", m.storeUri.render());
 
@@ -190,9 +195,9 @@ static int main_build_remote(int argc, char ** argv)
                         bool best = false;
                         if (!bestSlotLock) {
                             best = true;
-                        } else if (load / m.speedFactor < bestLoad / bestMachine->speedFactor) {
+                        } else if (score(load, m.speedFactor) < score(bestLoad, bestMachine->speedFactor)) {
                             best = true;
-                        } else if (load / m.speedFactor == bestLoad / bestMachine->speedFactor) {
+                        } else if (score(load, m.speedFactor) == score(bestLoad, bestMachine->speedFactor)) {
                             if (m.speedFactor > bestMachine->speedFactor) {
                                 best = true;
                             } else if (m.speedFactor == bestMachine->speedFactor) {
@@ -207,6 +212,15 @@ static int main_build_remote(int argc, char ** argv)
                             bestMachine = &m;
                         }
                     }
+                }
+
+                if (localSpeedFactor > 0 && canBuildLocally
+                    && (!bestMachine
+                        || (double(localLoad) + 1) / localSpeedFactor
+                               <= (double(bestLoad) + 1) / bestMachine->speedFactor)) {
+                    bestSlotLock = -1;
+                    std::cerr << "# decline\n";
+                    break;
                 }
 
                 if (!bestSlotLock) {

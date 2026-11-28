@@ -2,6 +2,7 @@
 ///@file
 
 #include "nix/util/types.hh"
+#include "nix/util/util.hh"
 #include "nix/util/logging.hh"
 #include "nix/store/store-api.hh"
 #include "nix/store/build.hh"
@@ -143,6 +144,7 @@ private:
      * include substitutions or remote builds via the build hook.
      */
     size_t nrLocalBuilds;
+    size_t nrPendingLocalBuilds = 0;
 
     /**
      * Number of substitution slots occupied.
@@ -346,6 +348,8 @@ public:
      * remote builds via the build hook).
      */
     size_t getNrLocalBuilds();
+    size_t getLocalBuildLoad();
+    std::unique_ptr<MaintainCount<size_t>> reserveLocalBuild();
 
     /**
      * Return the number of substitution processes currently running.
