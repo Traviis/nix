@@ -868,8 +868,8 @@ Goal::Co<DerivationBuildingGoal::LocalBuildOutcome> DerivationBuildingGoal::buil
     const DerivationOptions<StorePath> & drvOptions,
     PathLocks outputLocks)
 {
-    if (worker.settings.localSpeedFactor.get() == 0)
-        co_await yield();
+    auto reservation = worker.settings.localSpeedFactor > 0 ? worker.reserveLocalBuild() : nullptr;
+    co_await yield();
 
     std::unique_ptr<BuildLog> buildLog;
     std::unique_ptr<LogFile> logFile;
@@ -1051,6 +1051,7 @@ Goal::Co<DerivationBuildingGoal::LocalBuildOutcome> DerivationBuildingGoal::buil
 
     actLock.reset();
 
+    reservation.reset();
     worker.childStarted(shared_from_this(), {builder->logChannel()}, true, true);
 
     started();
@@ -1214,6 +1215,9 @@ HookReply DerivationBuildingGoal::tryBuildHook(const DerivationOptions<StorePath
     if (worker.settings.buildHook.get().empty() || !worker.tryBuildHook || !worker.store.isValidPath(drvPath))
         return rpDecline;
 
+    if (worker.settings.localSpeedFactor > 0 && worker.settings.buildHook.overridden)
+        throw Error("'local-speed-factor' requires the default 'build-hook' (nix __build-remote)");
+
     if (!worker.hook)
         worker.hook = std::make_unique<HookInstance>(
             worker.settings.buildHook, std::chrono::milliseconds(worker.settings.buildHookKillTimeout));
@@ -1221,11 +1225,11 @@ HookReply DerivationBuildingGoal::tryBuildHook(const DerivationOptions<StorePath
     try {
 
         /* Send the request to the hook. */
-        worker.hook->sink << "try" << (worker.getNrLocalBuilds() < worker.settings.maxBuildJobs ? 1 : 0)
+        worker.hook->sink << "try" << (worker.getLocalBuildLoad() < worker.settings.maxBuildJobs ? 1 : 0)
                           << drv->platform << worker.store.printStorePath(drvPath)
                           << drvOptions.getRequiredSystemFeatures(*drv);
         if (worker.settings.localSpeedFactor > 0)
-            worker.hook->sink << worker.getNrLocalBuilds();
+            worker.hook->sink << worker.getLocalBuildLoad();
         worker.hook->sink.flush();
 
         /* Read the first line of input, which should be a word indicating

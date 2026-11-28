@@ -189,15 +189,15 @@ static int main_build_remote(int argc, char ** argv)
                         if (!free) {
                             continue;
                         }
+                        auto score = [&](uint64_t jobs, float speed) {
+                            return localSpeedFactor > 0 ? (double(jobs) + 1) / speed : double(jobs / speed);
+                        };
                         bool best = false;
                         if (!bestSlotLock) {
                             best = true;
-                        } else if (localSpeedFactor > 0) {
-                            best =
-                                (double(load) + 1) / m.speedFactor < (double(bestLoad) + 1) / bestMachine->speedFactor;
-                        } else if (load / m.speedFactor < bestLoad / bestMachine->speedFactor) {
+                        } else if (score(load, m.speedFactor) < score(bestLoad, bestMachine->speedFactor)) {
                             best = true;
-                        } else if (load / m.speedFactor == bestLoad / bestMachine->speedFactor) {
+                        } else if (score(load, m.speedFactor) == score(bestLoad, bestMachine->speedFactor)) {
                             if (m.speedFactor > bestMachine->speedFactor) {
                                 best = true;
                             } else if (m.speedFactor == bestMachine->speedFactor) {

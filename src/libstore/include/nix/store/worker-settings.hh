@@ -78,7 +78,8 @@ public:
         0,
         "local-speed-factor",
         R"(
-          Relative speed of local builds compared with remote builders.
+          Relative speed of local builds compared with remote builders, as a
+          non-negative integer. Remote speed factors may be fractional.
           A positive value enables scheduling by projected load:
           `(running builds + 1) / speed factor`. Lower scores are preferred,
           with local builds preferred on ties. Remote builders use the same
@@ -91,7 +92,9 @@ public:
 
           The default, `0`, prefers available remote builders without ranking
           local builds. Local load counts builds in the current scheduler,
-          not system-wide CPU usage. This setting requires the built-in build hook.
+          not system-wide CPU usage. Remote slot locks are shared by schedulers
+          using the same local state directory, not by all clients of a remote
+          builder. This setting requires the default built-in build hook.
         )"};
 
     Setting<unsigned int> maxSubstitutionJobs{

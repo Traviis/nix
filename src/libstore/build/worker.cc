@@ -187,6 +187,16 @@ size_t Worker::getNrLocalBuilds()
     return nrLocalBuilds;
 }
 
+size_t Worker::getLocalBuildLoad()
+{
+    return nrLocalBuilds + nrPendingLocalBuilds;
+}
+
+std::unique_ptr<MaintainCount<size_t>> Worker::reserveLocalBuild()
+{
+    return std::make_unique<MaintainCount<size_t>>(nrPendingLocalBuilds);
+}
+
 size_t Worker::getNrSubstitutions()
 {
     return nrSubstitutions;
