@@ -103,6 +103,7 @@ static int main_build_remote(int argc, char ** argv)
         }
 
         auto maxBuildJobs = settings.getWorkerSettings().maxBuildJobs;
+        auto localSpeedFactor = settings.getWorkerSettings().localSpeedFactor.get();
         settings.getWorkerSettings().maxBuildJobs.set("1"); // hack to make tests with local?root= work
 
         initPlugins();
@@ -144,6 +145,7 @@ static int main_build_remote(int argc, char ** argv)
             auto neededSystem = readString(source);
             drvPath = store->parseStorePath(readString(source));
             auto requiredFeatures = readStrings<StringSet>(source);
+            auto localLoad = localSpeedFactor > 0 ? readNum<uint64_t>(source) : 0;
 
             /* It would be possible to build locally after some builds clear out,
                so don't show the warning now: */
@@ -190,6 +192,9 @@ static int main_build_remote(int argc, char ** argv)
                         bool best = false;
                         if (!bestSlotLock) {
                             best = true;
+                        } else if (localSpeedFactor > 0) {
+                            best =
+                                (double(load) + 1) / m.speedFactor < (double(bestLoad) + 1) / bestMachine->speedFactor;
                         } else if (load / m.speedFactor < bestLoad / bestMachine->speedFactor) {
                             best = true;
                         } else if (load / m.speedFactor == bestLoad / bestMachine->speedFactor) {
@@ -207,6 +212,15 @@ static int main_build_remote(int argc, char ** argv)
                             bestMachine = &m;
                         }
                     }
+                }
+
+                if (localSpeedFactor > 0 && canBuildLocally
+                    && (!bestMachine
+                        || (double(localLoad) + 1) / localSpeedFactor
+                               <= (double(bestLoad) + 1) / bestMachine->speedFactor)) {
+                    bestSlotLock = -1;
+                    std::cerr << "# decline\n";
+                    break;
                 }
 
                 if (!bestSlotLock) {

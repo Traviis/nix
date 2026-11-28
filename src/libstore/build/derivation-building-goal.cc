@@ -868,7 +868,8 @@ Goal::Co<DerivationBuildingGoal::LocalBuildOutcome> DerivationBuildingGoal::buil
     const DerivationOptions<StorePath> & drvOptions,
     PathLocks outputLocks)
 {
-    co_await yield();
+    if (worker.settings.localSpeedFactor.get() == 0)
+        co_await yield();
 
     std::unique_ptr<BuildLog> buildLog;
     std::unique_ptr<LogFile> logFile;
@@ -1223,6 +1224,8 @@ HookReply DerivationBuildingGoal::tryBuildHook(const DerivationOptions<StorePath
         worker.hook->sink << "try" << (worker.getNrLocalBuilds() < worker.settings.maxBuildJobs ? 1 : 0)
                           << drv->platform << worker.store.printStorePath(drvPath)
                           << drvOptions.getRequiredSystemFeatures(*drv);
+        if (worker.settings.localSpeedFactor > 0)
+            worker.hook->sink << worker.getNrLocalBuilds();
         worker.hook->sink.flush();
 
         /* Read the first line of input, which should be a word indicating
