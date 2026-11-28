@@ -18,7 +18,9 @@ processes on the machine. Local load includes pending local builds while they
 wait to start. Remote slot locks are shared by schedulers using the same local
 state directory, not globally across clients of a remote builder.
 
-The setting can also be supplied per invocation:
+Configure `local-speed-factor = 8` in the daemon's `nix.conf` to apply the
+policy to its builds. Untrusted clients cannot override this setting.
+For trusted clients or builds without a daemon, it can also be supplied per invocation:
 
 ```console
 $ NIX_CONFIG='local-speed-factor = 8' nix build

@@ -168,6 +168,9 @@ static int main_build_remote(int argc, char ** argv)
 
                 Machine * bestMachine = nullptr;
                 uint64_t bestLoad = 0;
+                auto score = [&](uint64_t jobs, float speed) {
+                    return localSpeedFactor > 0 ? (double(jobs) + 1) / speed : double(jobs / speed);
+                };
                 for (auto & m : machines) {
                     debug("considering building on remote machine '%s'", m.storeUri.render());
 
@@ -189,9 +192,6 @@ static int main_build_remote(int argc, char ** argv)
                         if (!free) {
                             continue;
                         }
-                        auto score = [&](uint64_t jobs, float speed) {
-                            return localSpeedFactor > 0 ? (double(jobs) + 1) / speed : double(jobs / speed);
-                        };
                         bool best = false;
                         if (!bestSlotLock) {
                             best = true;

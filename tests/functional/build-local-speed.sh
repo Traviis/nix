@@ -41,8 +41,8 @@ runBuild remote-required-feature 4 1 1 '' '"remote"'
 expectStderr 1 nix build --impure --no-link --store "$TEST_ROOT/custom-hook" \
     --option local-speed-factor 1 --option build-hook /does-not-exist \
     --expr "derivation { name = \"custom-hook\"; system = builtins.currentSystem;
-        builder = $busybox; args = [ \"sh\" \"-c\" \"echo built > \$out\" ]; }" \
-    | grepQuiet "'local-speed-factor' requires the default 'build-hook'"
+        builder = $busybox; args = [ \"sh\" \"-c\" \"echo built > \$out\" ]; }" |
+    grepQuiet "'local-speed-factor' requires the default 'build-hook'"
 
 runParallelBuilds() {
     local name=$1 speed=$2 count=$3 expectedLocal=$4 expectedRemote=$5
@@ -51,7 +51,7 @@ runParallelBuilds() {
     local sync="$TEST_ROOT/$name-sync"
     mkdir -m 777 "$sync"
     mkfifo "$sync/ready"
-    for ((i=0; i<count; i++)); do mkfifo "$sync/release-$i"; done
+    for ((i = 0; i < count; i++)); do mkfifo "$sync/release-$i"; done
     chmod a+rw "$sync/"*
     exec {readyFd}<>"$sync/ready"
     nix build --impure --no-link --print-out-paths -L \
@@ -63,11 +63,17 @@ runParallelBuilds() {
             system = builtins.currentSystem;
             builder = $busybox;
             args = [ \"sh\" \"-e\" \"-c\" \"echo \${builtins.toString i} > /build-sync/ready; read release < /build-sync/release-\${builtins.toString i}; echo built > \$out\" ];
-        }) $count" > "$sync/outputs" &
+        }) $count" >"$sync/outputs" &
     buildPid=$!
     trap 'kill "$buildPid" 2>/dev/null || true; wait "$buildPid" 2>/dev/null || true' RETURN
-    for ((i=0; i<count; i++)); do read -r -t 30 -u "$readyFd"; done
-    for ((i=0; i<count; i++)); do echo release > "$sync/release-$i"; done
+    for ((i = 0; i < count; i++)); do
+        read -r -t 30 -u "$readyFd" || {
+            kill "$buildPid" 2>/dev/null || true
+            wait "$buildPid" 2>/dev/null || true
+            fail "timed out waiting for concurrent builds"
+        }
+    done
+    for ((i = 0; i < count; i++)); do echo release >"$sync/release-$i"; done
     wait "$buildPid"
     trap - RETURN
     exec {readyFd}>&-
